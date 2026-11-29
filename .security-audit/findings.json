@@ -22,6 +22,16 @@
       "tools": [],
       "agent": "Claude Sonnet 5.5 (claude-sonnet-5-5)",
       "gate": "failed"
+    },
+    {
+      "id": "R2",
+      "date": "2026-11-29",
+      "commit": "5537949",
+      "type": "quick",
+      "coverage": "Reduced",
+      "tools": [],
+      "agent": "Claude Sonnet 5.5 (claude-sonnet-5-5)",
+      "gate": "failed"
     }
   ],
   "findings": [
@@ -40,7 +50,7 @@
           "symbol": "civetweb",
           "fingerprint": "8ab118b3da29af33",
           "fpInput": "dep|c-vendored|civetweb",
-          "resolved": false
+          "resolved": true
         }
       ],
       "sources": [
@@ -52,7 +62,7 @@
       "impact": "If a second flaw is reachable, a network attacker could crash the agent or run code as root (see SEC-002 and SEC-006 for exposure). With only the first commit reviewed, the known issue is not exploitable in this build.",
       "fix": "Read upstream commit d5321963 and check it against libs/civetweb-1.16/src/civetweb.c; if it touches reachable code, or to be safe, update libs/civetweb to a release containing both fixes. Lowest-cost mitigation: httpd-port = 0, or build with WEBSERVER=0. Rating changed from High after review on 2026-11-29: base High, one level up for the public exploit, two levels down because the readable fix is unreachable without a document_root and the exposure is normally internal.",
       "compliance": [],
-      "status": "Open",
+      "status": "Verified",
       "owner": null,
       "firstSeen": {
         "run": "R1",
@@ -60,13 +70,18 @@
         "date": "2026-11-29"
       },
       "lastSeen": {
-        "run": "R1",
-        "commit": "7672de1"
+        "run": "R2",
+        "commit": "5537949"
       },
-      "rootCause": null,
-      "fixNote": null,
-      "fixCommit": null,
-      "verification": null,
+      "rootCause": "Directory redirect built the Location URL with unbounded strcat calls on the query string",
+      "fixNote": "Upstream commits 76e222b and d532196 applied to the vendored 1.16 (PR #62)",
+      "fixCommit": "93cacd6",
+      "verification": {
+        "run": "R2",
+        "commit": "5537949",
+        "evidence": "libs/civetweb-1.16/src/civetweb.c lines 15242-15275 now write '/' and '?' only if they fit and append the query string with strncat limited to the space left; no strcat remains in that block. Read and checked against upstream commit 76e222b. make all and make check pass; the daemon answered /status, /info and a 6000-byte query string (404).",
+        "test": "none: no CivetWeb test in the project; smoke test run by hand"
+      },
       "secret": null,
       "falsePositive": null,
       "acceptedRisk": null,
