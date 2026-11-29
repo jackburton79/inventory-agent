@@ -14,3 +14,4 @@
 {"ts": "2026-11-29T12:00:00Z", "id": "SEC-014", "event": "created", "run": "R1", "commit": "7672de1", "severity": "Low"}
 {"ts": "2026-11-29T12:00:00Z", "id": "SEC-015", "event": "created", "run": "R1", "commit": "7672de1", "severity": "Low"}
 {"ts": "2026-11-29T12:00:00Z", "id": "SEC-016", "event": "created", "run": "R1", "commit": "7672de1", "severity": "Info"}
+{"ts": "2026-11-29T13:00:00Z", "id": "SEC-001", "event": "severity", "from": "High", "to": "Medium", "by": "AI review", "note": "Fix commit 76e222b is in directory-redirect code unreachable without document_root; d5321963 not read. Confidence set to Needs check."}

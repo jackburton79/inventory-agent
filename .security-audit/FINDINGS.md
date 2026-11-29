@@ -1,21 +1,21 @@
 # Security findings: inventory-agent
 
-Last run R1 · commit 7672de1 · 2026-11-29 · Gate: **FAILED** · Coverage: **Reduced** (no scanner could be installed; every category was reviewed by hand only)
+Last run R1 · commit 7672de1 · 2026-11-29 · Gate: **FAILED** (open Medium findings: fix or approved risk needed) · Coverage: **Reduced** (no scanner could be installed; every category was reviewed by hand only)
 
 | | Critical | High | Medium | Low | Info |
 |---|---|---|---|---|---|
-| Open | 0 | 1 | 3 | 11 | 1 |
+| Open | 0 | 0 | 4 | 11 | 1 |
 
 ## Open
 
-### SEC-001 · High · Bundled CivetWeb 1.16 has a known remote code execution flaw (CVE-2025-55763) on the default-enabled web server
+### SEC-001 · Medium · Bundled CivetWeb 1.16 is listed as affected by CVE-2025-55763; the fix commit that was readable is not reachable in this build, a second one was not checked
 
 - **Where:** libs/civetweb-1.16 (civetweb)
-- **Category:** A03:2025 · CWE-122 · Confidence: Likely
+- **Category:** A03:2025 · CWE-122 · Confidence: Needs check
 - **Found by:** AI review and public advisories
-- **What's wrong:** libs/civetweb-1.16 is a vendored copy of upstream 1.16 (include/civetweb.h: CIVETWEB_VERSION "1.16"). CVE-2025-55763 (heap buffer overflow in the URI parser, versions 1.14 to 1.16, public exploit, fixed upstream after 1.16) is reachable by any unauthenticated request. The daemon starts the web server by default on port 62354 (AgentService::_StartWebServer) and runs as root under the supplied systemd unit. Not confirmed: I could not fetch the upstream fix diff to check whether the vendored source already contains it, hence confidence Likely. CVE-2025-9648 (form handler DoS) is not reachable (no form handler is registered). The HTTP/2 use-after-free (CVE-2026-124040) does not apply: the Makefile does not define USE_HTTP2.
-- **Impact:** A network attacker who can reach port 62354 could crash the agent or run code as root on every endpoint that runs the agent in daemon mode.
-- **How to fix:** Update libs/civetweb to a release or commit that contains the fix for CVE-2025-55763 (upstream commits 76e222b and d5321963). Until then, set httpd-port = 0 in the configuration, or build with WEBSERVER=0 (the CI job already proves this build works). Rating: High base, one level up for public exploit and reachable path, one level down because the exposure is normally an internal network and the fix status of the vendored copy is unverified.
+- **What's wrong:** libs/civetweb-1.16 is vendored upstream 1.16 (CIVETWEB_VERSION "1.16"). CVE-2025-55763 (versions 1.14 to 1.16, public exploit) was fixed by two upstream commits, 76e222b and d5321963. 76e222b changes handle_request step 12 (redirect of a directory URI without trailing slash), replacing unbounded strcat calls on the query string; the vendored civetweb.c still has the unbounded strcat (line 15242 onward). That step is only reached after step 9b, which answers 404 and returns when no document_root is configured. WebServer::Start passes only listening_ports and ssl_certificate, so the agent has no document_root and this path is not reachable. Commit d5321963 could not be read (fetch refused), so a second reachable flaw is not excluded. CVE-2025-9648 (form handler) is not reachable (no form handler registered). The HTTP/2 use-after-free (CVE-2026-124040) needs USE_HTTP2, which the Makefile does not define.
+- **Impact:** If a second flaw is reachable, a network attacker could crash the agent or run code as root (see SEC-002 and SEC-006 for exposure). With only the first commit reviewed, the known issue is not exploitable in this build.
+- **How to fix:** Read upstream commit d5321963 and check it against libs/civetweb-1.16/src/civetweb.c; if it touches reachable code, or to be safe, update libs/civetweb to a release containing both fixes. Lowest-cost mitigation: httpd-port = 0, or build with WEBSERVER=0. Rating changed from High after review on 2026-11-29: base High, one level up for the public exploit, two levels down because the readable fix is unreachable without a document_root and the exposure is normally internal.
 - **Owner:** unassigned · **Ticket:** none · **First seen:** R1
 
 ### SEC-002 · Medium · Web server is on by default, listens on all interfaces over plain HTTP, and /now is a state-changing GET authorised by source IP only
