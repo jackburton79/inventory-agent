@@ -1,0 +1,2 @@
+Local patch: upstream commits 76e222b and d532196 (CVE-2025-55763, heap overflow in the directory redirect of handle_request, src/civetweb.c).
+Upstream master (588860e, 2026-04-19) does not compile, so the fix was applied to 1.16 instead of updating.
