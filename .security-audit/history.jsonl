@@ -15,3 +15,5 @@
 {"ts": "2026-11-29T12:00:00Z", "id": "SEC-015", "event": "created", "run": "R1", "commit": "7672de1", "severity": "Low"}
 {"ts": "2026-11-29T12:00:00Z", "id": "SEC-016", "event": "created", "run": "R1", "commit": "7672de1", "severity": "Info"}
 {"ts": "2026-11-29T13:00:00Z", "id": "SEC-001", "event": "severity", "from": "High", "to": "Medium", "by": "AI review", "note": "Fix commit 76e222b is in directory-redirect code unreachable without document_root; d5321963 not read. Confidence set to Needs check."}
+{"ts": "2026-11-29T14:00:00Z", "id": "SEC-001", "event": "status", "from": "Open", "to": "Fixed", "by": "jackburton79 (stated, merged PR #62)", "commit": "93cacd6", "note": "Root cause: unbounded strcat in directory redirect"}
+{"ts": "2026-11-29T14:05:00Z", "id": "SEC-001", "event": "status", "from": "Fixed", "to": "Verified", "run": "R2", "commit": "5537949"}
