@@ -1,0 +1,804 @@
+{
+  "schema": "security-audit-register/1",
+  "project": "inventory-agent",
+  "approver": "Product Owner",
+  "gate": {
+    "blocking": [
+      "Critical",
+      "High"
+    ],
+    "medium": "fix-or-accept",
+    "maxAcceptDays": 90,
+    "criticalAcceptable": false
+  },
+  "nextId": 17,
+  "runs": [
+    {
+      "id": "R1",
+      "date": "2026-11-29",
+      "commit": "7672de1",
+      "type": "full",
+      "coverage": "Reduced",
+      "tools": [],
+      "agent": "Claude Sonnet 5.5 (claude-sonnet-5-5)",
+      "gate": "failed"
+    }
+  ],
+  "findings": [
+    {
+      "id": "SEC-001",
+      "title": "Bundled CivetWeb 1.16 is listed as affected by CVE-2025-55763; the fix commit that was readable is not reachable in this build, a second one was not checked",
+      "severity": "Medium",
+      "confidence": "Needs check",
+      "owasp": "A03:2025",
+      "cwe": "CWE-122",
+      "llm": null,
+      "locations": [
+        {
+          "file": "libs/civetweb-1.16",
+          "line": null,
+          "symbol": "civetweb",
+          "fingerprint": "8ab118b3da29af33",
+          "fpInput": "dep|c-vendored|civetweb",
+          "resolved": false
+        }
+      ],
+      "sources": [
+        "ai-review",
+        "advisory:CVE-2025-55763",
+        "advisory:CVE-2025-9648"
+      ],
+      "evidence": "libs/civetweb-1.16 is vendored upstream 1.16 (CIVETWEB_VERSION \"1.16\"). CVE-2025-55763 (versions 1.14 to 1.16, public exploit) was fixed by two upstream commits, 76e222b and d5321963. 76e222b changes handle_request step 12 (redirect of a directory URI without trailing slash), replacing unbounded strcat calls on the query string; the vendored civetweb.c still has the unbounded strcat (line 15242 onward). That step is only reached after step 9b, which answers 404 and returns when no document_root is configured. WebServer::Start passes only listening_ports and ssl_certificate, so the agent has no document_root and this path is not reachable. Commit d5321963 could not be read (fetch refused), so a second reachable flaw is not excluded. CVE-2025-9648 (form handler) is not reachable (no form handler registered). The HTTP/2 use-after-free (CVE-2026-124040) needs USE_HTTP2, which the Makefile does not define.",
+      "impact": "If a second flaw is reachable, a network attacker could crash the agent or run code as root (see SEC-002 and SEC-006 for exposure). With only the first commit reviewed, the known issue is not exploitable in this build.",
+      "fix": "Read upstream commit d5321963 and check it against libs/civetweb-1.16/src/civetweb.c; if it touches reachable code, or to be safe, update libs/civetweb to a release containing both fixes. Lowest-cost mitigation: httpd-port = 0, or build with WEBSERVER=0. Rating changed from High after review on 2026-11-29: base High, one level up for the public exploit, two levels down because the readable fix is unreachable without a document_root and the exposure is normally internal.",
+      "compliance": [],
+      "status": "Open",
+      "owner": null,
+      "firstSeen": {
+        "run": "R1",
+        "commit": "7672de1",
+        "date": "2026-11-29"
+      },
+      "lastSeen": {
+        "run": "R1",
+        "commit": "7672de1"
+      },
+      "rootCause": null,
+      "fixNote": null,
+      "fixCommit": null,
+      "verification": null,
+      "secret": null,
+      "falsePositive": null,
+      "acceptedRisk": null,
+      "ticket": null
+    },
+    {
+      "id": "SEC-002",
+      "title": "Web server is on by default, listens on all interfaces over plain HTTP, and /now is a state-changing GET authorised by source IP only",
+      "severity": "Medium",
+      "confidence": "Confirmed",
+      "owasp": "A06:2025",
+      "cwe": "CWE-306",
+      "llm": null,
+      "locations": [
+        {
+          "file": "WebServer.cpp",
+          "line": 136,
+          "symbol": "WebServer::Start",
+          "fingerprint": "d804d3ec75dd0caa",
+          "fpInput": "CWE-306|WebServer.cpp|WebServer::Start|fContext = mg_start(nullptr, nullptr, options);",
+          "resolved": false
+        },
+        {
+          "file": "WebServer.cpp",
+          "line": 257,
+          "symbol": "WebServer::NowHandler",
+          "fingerprint": "62806274605d876b",
+          "fpInput": "CWE-306|WebServer.cpp|WebServer::NowHandler|if (!IsTrusted(requestInfo->remote_addr)) {",
+          "resolved": false
+        }
+      ],
+      "sources": [
+        "ai-review"
+      ],
+      "evidence": "AgentService::_WebServerPort() returns 62354 when httpd-port is unset. WebServer::Start passes only listening_ports=<port> (no bind address), so CivetWeb binds all IPv4 interfaces. WEB_USE_SSL is not defined anywhere in the build, so the server is always plain HTTP and the empty certificate file is unused. /status and /info need no authorisation and return agent version, state and last inventory times. /now triggers an inventory on a GET request and is allowed for 127.0.0.1, ::1, the httpd-trust list and the configured server's IP. A web page opened in a browser on a trusted host (for example the local machine) can trigger it with an image or fetch request (CSRF); ScheduleInventory limits this to one run a minute.",
+      "impact": "Anyone on the network can fingerprint the agent (version, timing) and talk to the CivetWeb parser (see SEC-001). Local web pages can force inventories and so load the machine and the inventory server.",
+      "fix": "Bind to 127.0.0.1 by default (listening_ports=127.0.0.1:62354) and make a remote bind an explicit option. Change /now to POST with a shared-secret token header, or drop IP-based trust. Return 403 for untrusted callers instead of 200. Consider restricting /info and /status the same way.",
+      "compliance": [],
+      "status": "Open",
+      "owner": null,
+      "firstSeen": {
+        "run": "R1",
+        "commit": "7672de1",
+        "date": "2026-11-29"
+      },
+      "lastSeen": {
+        "run": "R1",
+        "commit": "7672de1"
+      },
+      "rootCause": null,
+      "fixNote": null,
+      "fixCommit": null,
+      "verification": null,
+      "secret": null,
+      "falsePositive": null,
+      "acceptedRisk": null,
+      "ticket": null
+    },
+    {
+      "id": "SEC-003",
+      "title": "Basic-auth credentials and the full inventory are sent in clear text when the server URL is http://",
+      "severity": "Medium",
+      "confidence": "Confirmed",
+      "owasp": "A04:2025",
+      "cwe": "CWE-319",
+      "llm": null,
+      "locations": [
+        {
+          "file": "Inventory.cpp",
+          "line": 266,
+          "symbol": "Inventory::Send",
+          "fingerprint": "9937035171b469c7",
+          "fpInput": "CWE-319|Inventory.cpp|Inventory::Send|requestHeader.SetAuthentication(HTTP_AUTH_TYPE_BASIC,",
+          "resolved": false
+        }
+      ],
+      "sources": [
+        "ai-review"
+      ],
+      "evidence": "Inventory::Send adds an Authorization: Basic header whenever the URL contains a user name, whatever the scheme. SocketGetter picks a plain socket for http://. Nothing warns or refuses. The inventory contains serial numbers, MAC and IP addresses, user names, running processes and the installed software list.",
+      "impact": "Anyone on the path between agent and inventory server can read the server password and the full hardware and software inventory, and can alter it.",
+      "fix": "Refuse to send credentials unless the scheme is https (error out, or require an explicit allow_insecure_auth option). Log a warning when the agent talks to the server over plain http.",
+      "compliance": [
+        "Personal data: user names and process lists may be personal data (GDPR if used in the EU); check with whoever owns data protection"
+      ],
+      "status": "Open",
+      "owner": null,
+      "firstSeen": {
+        "run": "R1",
+        "commit": "7672de1",
+        "date": "2026-11-29"
+      },
+      "lastSeen": {
+        "run": "R1",
+        "commit": "7672de1"
+      },
+      "rootCause": null,
+      "fixNote": null,
+      "fixCommit": null,
+      "verification": null,
+      "secret": null,
+      "falsePositive": null,
+      "acceptedRisk": null,
+      "ticket": null
+    },
+    {
+      "id": "SEC-004",
+      "title": "Server password is visible in the process list and in debug logs",
+      "severity": "Medium",
+      "confidence": "Confirmed",
+      "owasp": "A04:2025",
+      "cwe": "CWE-214",
+      "llm": null,
+      "locations": [
+        {
+          "file": "main.cpp",
+          "line": 151,
+          "symbol": "HandleArgs",
+          "fingerprint": "5831e8020080ea57",
+          "fpInput": "CWE-214|main.cpp|HandleArgs|config->SetServer(optarg);",
+          "resolved": false
+        },
+        {
+          "file": "Inventory.cpp",
+          "line": 230,
+          "symbol": "Inventory::Send",
+          "fingerprint": "fed4b4ee1cdd6755",
+          "fpInput": "CWE-532|Inventory.cpp|Inventory::Send|Logger::LogFormat(LOG_DEBUG, \"Inventory::Send(): server URL: %s\", serverUrl);",
+          "resolved": false
+        }
+      ],
+      "sources": [
+        "ai-review"
+      ],
+      "evidence": "The documented way to authenticate is --server https://user:password@host/... (README and --help). Command-line arguments are readable by every local user through /proc/<pid>/cmdline or ps. Inventory::Send logs the complete server URL, password included, at LOG_DEBUG (syslog when run as a daemon, or when -v is used).",
+      "impact": "Any local user can read the inventory server credentials from the process list while the agent runs. Verbose logs spread the password to syslog and log collectors.",
+      "fix": "Read credentials from the configuration file (mode 0600) or a credentials file and document that as the preferred route; keep --server user:pass@ only as a discouraged option, and overwrite argv after parsing. Mask the password before logging any URL (log scheme, host and path only).",
+      "compliance": [],
+      "status": "Open",
+      "owner": null,
+      "firstSeen": {
+        "run": "R1",
+        "commit": "7672de1",
+        "date": "2026-11-29"
+      },
+      "lastSeen": {
+        "run": "R1",
+        "commit": "7672de1"
+      },
+      "rootCause": null,
+      "fixNote": null,
+      "fixCommit": null,
+      "verification": null,
+      "secret": null,
+      "falsePositive": null,
+      "acceptedRisk": null,
+      "ticket": null
+    },
+    {
+      "id": "SEC-005",
+      "title": "--local writes the inventory with fopen() as the current user: follows symlinks and is world-readable",
+      "severity": "Low",
+      "confidence": "Confirmed",
+      "owasp": "A02:2025",
+      "cwe": "CWE-59",
+      "llm": null,
+      "locations": [
+        {
+          "file": "Inventory.cpp",
+          "line": 210,
+          "symbol": "Inventory::Save",
+          "fingerprint": "20322a8b5404de95",
+          "fpInput": "CWE-59|Inventory.cpp|Inventory::Save|bool result = fDocument->SaveFile(fileName) == tinyxml2::XML_SUCCESS;",
+          "resolved": false
+        }
+      ],
+      "sources": [
+        "ai-review"
+      ],
+      "evidence": "TinyXML2's SaveFile opens the path with fopen(\"w\"): it follows a symlink at the final path component and creates the file with mode 0666 minus umask (normally 0644). The README example saves to /var/tmp/ (a shared sticky directory) and the file name is predictable: <system uuid or MAC>-<BIOS date>-00-00-00.xml. Modern Linux kernels block following such links through fs.protected_symlinks, which is why this is rated Low; FreeBSD (a supported platform) and older kernels have no such protection.",
+      "impact": "A local user could pre-create a link at the predictable name so the agent, if run as root, overwrites an arbitrary file; other users can read the saved inventory.",
+      "fix": "Open the output with open(O_WRONLY|O_CREAT|O_EXCL|O_NOFOLLOW, 0600) and write through the descriptor (or write to a temporary file in the same directory and rename). Change the README example to a root-owned directory.",
+      "compliance": [],
+      "status": "Open",
+      "owner": null,
+      "firstSeen": {
+        "run": "R1",
+        "commit": "7672de1",
+        "date": "2026-11-29"
+      },
+      "lastSeen": {
+        "run": "R1",
+        "commit": "7672de1"
+      },
+      "rootCause": null,
+      "fixNote": null,
+      "fixCommit": null,
+      "verification": null,
+      "secret": null,
+      "falsePositive": null,
+      "acceptedRisk": null,
+      "ticket": null
+    },
+    {
+      "id": "SEC-006",
+      "title": "systemd unit runs the network-facing agent as root with no sandboxing",
+      "severity": "Low",
+      "confidence": "Confirmed",
+      "owasp": "A02:2025",
+      "cwe": "CWE-250",
+      "llm": null,
+      "locations": [
+        {
+          "file": "contrib/inventory-agent.service",
+          "line": 6,
+          "symbol": "[Service]",
+          "fingerprint": "a417a7fc7d1c4898",
+          "fpInput": "CWE-250|contrib/inventory-agent.service|[Service]",
+          "resolved": false
+        }
+      ],
+      "sources": [
+        "ai-review"
+      ],
+      "evidence": "The unit has no User=, NoNewPrivileges, ProtectSystem, ProtectHome, PrivateTmp, RestrictAddressFamilies, CapabilityBoundingSet or similar. Together with the default-on web server this puts an unauthenticated HTTP listener in a root process. Type=forking is used without PIDFile=.",
+      "impact": "Any memory-safety bug in the web server or parsers (see SEC-001) runs with full root rights.",
+      "fix": "Add hardening directives (NoNewPrivileges=yes, ProtectSystem=strict, ProtectHome=yes, PrivateTmp=yes, RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX AF_NETLINK, a limited CapabilityBoundingSet that still allows reading DMI data) and, longer term, split the web listener from the collector.",
+      "compliance": [],
+      "status": "Open",
+      "owner": null,
+      "firstSeen": {
+        "run": "R1",
+        "commit": "7672de1",
+        "date": "2026-11-29"
+      },
+      "lastSeen": {
+        "run": "R1",
+        "commit": "7672de1"
+      },
+      "rootCause": null,
+      "fixNote": null,
+      "fixCommit": null,
+      "verification": null,
+      "secret": null,
+      "falsePositive": null,
+      "acceptedRisk": null,
+      "ticket": null
+    },
+    {
+      "id": "SEC-007",
+      "title": "Build does not enable compiler or linker hardening",
+      "severity": "Low",
+      "confidence": "Confirmed",
+      "owasp": "A02:2025",
+      "cwe": "CWE-693",
+      "llm": null,
+      "locations": [
+        {
+          "file": "Makefile",
+          "line": 45,
+          "symbol": "CXXFLAGS",
+          "fingerprint": "f4158a497162b9ed",
+          "fpInput": "CWE-693|Makefile|CXXFLAGS",
+          "resolved": false
+        }
+      ],
+      "sources": [
+        "ai-review"
+      ],
+      "evidence": "The Makefile uses -Os and --gc-sections only: no -fstack-protector-strong, -D_FORTIFY_SOURCE=2, -fPIE/-pie, -Wl,-z,relro,-z,now or -fstack-clash-protection. The agent is a root daemon with a network parser. (The CI sanitizer job is a good practice and is not affected.)",
+      "impact": "Memory-corruption bugs are easier to exploit than necessary.",
+      "fix": "Add the flags behind a HARDEN=1 default (with an opt-out for embedded targets that cannot use them).",
+      "compliance": [],
+      "status": "Open",
+      "owner": null,
+      "firstSeen": {
+        "run": "R1",
+        "commit": "7672de1",
+        "date": "2026-11-29"
+      },
+      "lastSeen": {
+        "run": "R1",
+        "commit": "7672de1"
+      },
+      "rootCause": null,
+      "fixNote": null,
+      "fixCommit": null,
+      "verification": null,
+      "secret": null,
+      "falsePositive": null,
+      "acceptedRisk": null,
+      "ticket": null
+    },
+    {
+      "id": "SEC-008",
+      "title": "HTTP client reads header lines and header count without a limit and without an overall deadline",
+      "severity": "Low",
+      "confidence": "Confirmed",
+      "owasp": "A10:2025",
+      "cwe": "CWE-770",
+      "llm": null,
+      "locations": [
+        {
+          "file": "http/HTTP.cpp",
+          "line": 342,
+          "symbol": "HTTP::_ReadLineFromSocket",
+          "fingerprint": "a0fe6762572e3a72",
+          "fpInput": "CWE-770|http/HTTP.cpp|HTTP::_ReadLineFromSocket|while ((sizeRead = socket->Read(&byte, 1)) > 0) {",
+          "resolved": false
+        }
+      ],
+      "sources": [
+        "ai-review"
+      ],
+      "evidence": "_ReadLineFromSocket appends bytes until a newline, with no maximum line length, and Request() accepts any number of header lines. The 15 s socket timeout applies per read, so a server that keeps sending data (or sends it slowly) holds the agent for as long as it likes. The body is correctly capped at 64 MiB.",
+      "impact": "A hostile or compromised inventory server, or an attacker on the path when TLS verification is off, can exhaust memory or hang the one-shot agent or the daemon's inventory thread.",
+      "fix": "Cap each line (for example 8 KiB), the number of headers (for example 100) and the total time of one request.",
+      "compliance": [],
+      "status": "Open",
+      "owner": null,
+      "firstSeen": {
+        "run": "R1",
+        "commit": "7672de1",
+        "date": "2026-11-29"
+      },
+      "lastSeen": {
+        "run": "R1",
+        "commit": "7672de1"
+      },
+      "rootCause": null,
+      "fixNote": null,
+      "fixCommit": null,
+      "verification": null,
+      "secret": null,
+      "falsePositive": null,
+      "acceptedRisk": null,
+      "ticket": null
+    },
+    {
+      "id": "SEC-009",
+      "title": "Interface name is copied into ifr_name without a length check",
+      "severity": "Low",
+      "confidence": "Confirmed",
+      "owasp": "A10:2025",
+      "cwe": "CWE-120",
+      "llm": null,
+      "locations": [
+        {
+          "file": "NetworkInterface.cpp",
+          "line": 323,
+          "symbol": "NetworkInterface::_DoRequest",
+          "fingerprint": "2b0b4ddca742cc89",
+          "fpInput": "CWE-120|NetworkInterface.cpp|NetworkInterface::_DoRequest|::memcpy(ifr.ifr_name, fName.c_str(), ifNameLen);",
+          "resolved": false
+        }
+      ],
+      "sources": [
+        "ai-review"
+      ],
+      "evidence": "ifr.ifr_name is IFNAMSIZ (16) bytes; fName.size() is not checked. Linux limits names to 15 characters, so this is not reachable today, but it is an unchecked stack copy. struct ifreq is also left uninitialised before the ioctl.",
+      "impact": "Defence in depth: a longer name from another platform or a future code path would overflow a stack buffer.",
+      "fix": "Reject names of IFNAMSIZ or more, zero the struct first and use strncpy/snprintf.",
+      "compliance": [],
+      "status": "Open",
+      "owner": null,
+      "firstSeen": {
+        "run": "R1",
+        "commit": "7672de1",
+        "date": "2026-11-29"
+      },
+      "lastSeen": {
+        "run": "R1",
+        "commit": "7672de1"
+      },
+      "rootCause": null,
+      "fixNote": null,
+      "fixCommit": null,
+      "verification": null,
+      "secret": null,
+      "falsePositive": null,
+      "acceptedRisk": null,
+      "ticket": null
+    },
+    {
+      "id": "SEC-010",
+      "title": "Helper programs are started through the shell by bare name, using PATH, while running as root",
+      "severity": "Low",
+      "confidence": "Confirmed",
+      "owasp": "A08:2025",
+      "cwe": "CWE-426",
+      "llm": null,
+      "locations": [
+        {
+          "file": "Support.cpp",
+          "line": 48,
+          "symbol": "CommandStreamBuffer::open",
+          "fingerprint": "f731f685b781bc06",
+          "fpInput": "CWE-426|Support.cpp|CommandStreamBuffer::open|fFile = ::popen(fileName, mode);",
+          "resolved": false
+        },
+        {
+          "file": "Support.cpp",
+          "line": 127,
+          "symbol": "CommandExists",
+          "fingerprint": "b13942ddff703c9f",
+          "fpInput": "CWE-426|Support.cpp|CommandExists|int systemStatus = ::system(fullCommand.c_str());",
+          "resolved": false
+        }
+      ],
+      "sources": [
+        "ai-review"
+      ],
+      "evidence": "dmidecode, lshw, rpm, find, df and type are run with popen()/system() and found through PATH. All command strings are literals, so there is no command injection. If the agent is started with an attacker-influenced PATH (sudo with preserved environment, a cron entry, a wrapper script), a fake binary runs as root.",
+      "impact": "Local privilege escalation in misconfigured start-up environments.",
+      "fix": "Set a fixed PATH (setenv at start-up) or resolve absolute paths such as /usr/sbin/dmidecode, and replace popen with fork/execv where practical.",
+      "compliance": [],
+      "status": "Open",
+      "owner": null,
+      "firstSeen": {
+        "run": "R1",
+        "commit": "7672de1",
+        "date": "2026-11-29"
+      },
+      "lastSeen": {
+        "run": "R1",
+        "commit": "7672de1"
+      },
+      "rootCause": null,
+      "fixNote": null,
+      "fixCommit": null,
+      "verification": null,
+      "secret": null,
+      "falsePositive": null,
+      "acceptedRisk": null,
+      "ticket": null
+    },
+    {
+      "id": "SEC-011",
+      "title": "TLS certificate checking can be switched off without any warning, and no minimum TLS version is set",
+      "severity": "Low",
+      "confidence": "Confirmed",
+      "owasp": "A04:2025",
+      "cwe": "CWE-295",
+      "llm": null,
+      "locations": [
+        {
+          "file": "http/SSLSocket.cpp",
+          "line": 74,
+          "symbol": "SSLSocket::SSLSocket",
+          "fingerprint": "7302b5dbb387bac4",
+          "fpInput": "CWE-295|http/SSLSocket.cpp|SSLSocket::SSLSocket|if (options.find(\"no_ssl_check\") != std::string::npos)",
+          "resolved": false
+        },
+        {
+          "file": "http/SSLSocket.cpp",
+          "line": 227,
+          "symbol": "SSLSocket::_SSLInit",
+          "fingerprint": "f2defe0b06f73a56",
+          "fpInput": "CWE-326|http/SSLSocket.cpp|SSLSocket::_SSLInit|sSSLContext = SSL_CTX_new(TLS_client_method());",
+          "resolved": false
+        }
+      ],
+      "sources": [
+        "ai-review"
+      ],
+      "evidence": "Otherwise verification is done well (peer verification, hostname and IP matching, double check after the handshake). But no_ssl_check (config key or --no-ssl-check) silently disables chain and hostname checks, with nothing logged. The context does not call SSL_CTX_set_min_proto_version, so the floor depends on the system OpenSSL build.",
+      "impact": "A forgotten test setting leaves production agents open to interception, with the password and inventory exposed.",
+      "fix": "Log a warning at every start and every send when no_ssl_check is true. Set SSL_CTX_set_min_proto_version(TLS1_2_VERSION).",
+      "compliance": [],
+      "status": "Open",
+      "owner": null,
+      "firstSeen": {
+        "run": "R1",
+        "commit": "7672de1",
+        "date": "2026-11-29"
+      },
+      "lastSeen": {
+        "run": "R1",
+        "commit": "7672de1"
+      },
+      "rootCause": null,
+      "fixNote": null,
+      "fixCommit": null,
+      "verification": null,
+      "secret": null,
+      "falsePositive": null,
+      "acceptedRisk": null,
+      "ticket": null
+    },
+    {
+      "id": "SEC-012",
+      "title": "Trust check does a blocking DNS lookup for every web request",
+      "severity": "Low",
+      "confidence": "Confirmed",
+      "owasp": "A06:2025",
+      "cwe": "CWE-400",
+      "llm": null,
+      "locations": [
+        {
+          "file": "WebServer.cpp",
+          "line": 63,
+          "symbol": "IsTrusted",
+          "fingerprint": "37f5b34253c96bf7",
+          "fpInput": "CWE-400|WebServer.cpp|IsTrusted|if ((status = getaddrinfo(hostname.c_str(), NULL, &hints, &res)) != 0) {",
+          "resolved": false
+        }
+      ],
+      "sources": [
+        "ai-review"
+      ],
+      "evidence": "IsTrusted() resolves the inventory server name on each request to / and /now from an address that is not loopback or in httpd-trust. Anyone who can reach the port can force DNS lookups, tying up CivetWeb worker threads when DNS is slow. Anyone who controls the answers of that DNS name gets their address trusted. The error message uses strerror(errno) instead of gai_strerror.",
+      "impact": "Resource exhaustion on the agent; trust that follows DNS rather than a fixed address.",
+      "fix": "Resolve once at start-up (and refresh on a timer in the scheduler thread), cache the result, and log with gai_strerror.",
+      "compliance": [],
+      "status": "Open",
+      "owner": null,
+      "firstSeen": {
+        "run": "R1",
+        "commit": "7672de1",
+        "date": "2026-11-29"
+      },
+      "lastSeen": {
+        "run": "R1",
+        "commit": "7672de1"
+      },
+      "rootCause": null,
+      "fixNote": null,
+      "fixCommit": null,
+      "verification": null,
+      "secret": null,
+      "falsePositive": null,
+      "acceptedRisk": null,
+      "ticket": null
+    },
+    {
+      "id": "SEC-013",
+      "title": "Configuration file permissions are not checked, and the file is rewritten non-atomically",
+      "severity": "Low",
+      "confidence": "Confirmed",
+      "owasp": "A02:2025",
+      "cwe": "CWE-732",
+      "llm": null,
+      "locations": [
+        {
+          "file": "Configuration.cpp",
+          "line": 56,
+          "symbol": "Configuration::Load",
+          "fingerprint": "1a5da0021e5667cf",
+          "fpInput": "CWE-732|Configuration.cpp|Configuration::Load|std::ifstream configFile(fileName);",
+          "resolved": false
+        },
+        {
+          "file": "Configuration.cpp",
+          "line": 114,
+          "symbol": "Configuration::Save",
+          "fingerprint": "f97def9089b01b96",
+          "fpInput": "CWE-404|Configuration.cpp|Configuration::Save|std::ofstream configFile(fileName, std::ios_base::out | std::ios_base::trunc);",
+          "resolved": false
+        }
+      ],
+      "sources": [
+        "ai-review"
+      ],
+      "evidence": "The configuration can hold the server URL with user and password. Save() creates a new file with mode 0600 (good), but Load() accepts a file of any mode and owner, and the contrib example gives no chmod advice. Save() runs at every exit and truncates then rewrites the file in place, so a crash or power loss mid-write can leave an empty file and lose the device ID and credentials.",
+      "impact": "Credentials readable by other users if the file was created with default permissions; configuration loss on abrupt shutdown.",
+      "fix": "Warn (or refuse) when the file is group- or world-readable and contains a password. Write to a temporary file in the same directory with mode 0600 and rename() it over the original.",
+      "compliance": [],
+      "status": "Open",
+      "owner": null,
+      "firstSeen": {
+        "run": "R1",
+        "commit": "7672de1",
+        "date": "2026-11-29"
+      },
+      "lastSeen": {
+        "run": "R1",
+        "commit": "7672de1"
+      },
+      "rootCause": null,
+      "fixNote": null,
+      "fixCommit": null,
+      "verification": null,
+      "secret": null,
+      "falsePositive": null,
+      "acceptedRisk": null,
+      "ticket": null
+    },
+    {
+      "id": "SEC-014",
+      "title": "GitHub Actions use mutable tags and the build workflow has no explicit token permissions",
+      "severity": "Low",
+      "confidence": "Confirmed",
+      "owasp": "A03:2025",
+      "cwe": "CWE-829",
+      "llm": null,
+      "locations": [
+        {
+          "file": ".github/workflows/ccpp.yml",
+          "line": 9,
+          "symbol": "uses: actions/checkout",
+          "fingerprint": "56a4ff77036bc09e",
+          "fpInput": "CWE-829|.github/workflows/ccpp.yml|uses: actions/checkout",
+          "resolved": false
+        },
+        {
+          "file": ".github/workflows/ccpp.yml",
+          "line": 1,
+          "symbol": "permissions",
+          "fingerprint": "8679858900d6840d",
+          "fpInput": "CWE-732|.github/workflows/ccpp.yml|permissions",
+          "resolved": false
+        }
+      ],
+      "sources": [
+        "ai-review"
+      ],
+      "evidence": "actions/checkout@v7 and github/codeql-action/*@v4 are pinned by tag, which can move. ccpp.yml has no permissions block, so the GITHUB_TOKEN gets the repository default. codeql-analysis.yml does set minimal permissions.",
+      "impact": "A compromised upstream action tag would run in the build with the default token.",
+      "fix": "Pin actions to full commit SHAs (Dependabot can keep them current) and add `permissions: contents: read` to ccpp.yml.",
+      "compliance": [],
+      "status": "Open",
+      "owner": null,
+      "firstSeen": {
+        "run": "R1",
+        "commit": "7672de1",
+        "date": "2026-11-29"
+      },
+      "lastSeen": {
+        "run": "R1",
+        "commit": "7672de1"
+      },
+      "rootCause": null,
+      "fixNote": null,
+      "fixCommit": null,
+      "verification": null,
+      "secret": null,
+      "falsePositive": null,
+      "acceptedRisk": null,
+      "ticket": null
+    },
+    {
+      "id": "SEC-015",
+      "title": "Vendored TinyXML2 10.0.0 has two reachable-assertion issues (CVE-2024-50614, CVE-2024-50615)",
+      "severity": "Low",
+      "confidence": "Confirmed",
+      "owasp": "A03:2025",
+      "cwe": "CWE-617",
+      "llm": null,
+      "locations": [
+        {
+          "file": "libs/tinyxml2",
+          "line": null,
+          "symbol": "tinyxml2",
+          "fingerprint": "8efb388fad155c41",
+          "fpInput": "dep|c-vendored|tinyxml2",
+          "resolved": false
+        }
+      ],
+      "sources": [
+        "ai-review",
+        "advisory:CVE-2024-50614",
+        "advisory:CVE-2024-50615"
+      ],
+      "evidence": "libs/tinyxml2/tinyxml2.h defines version 10.0.0, which is affected through 10.0.0 with no upstream fix at the time of the audit. The crash is an assertion in XMLUtil::GetCharacterRef, which runs only in builds with TINYXML2_DEBUG assertions enabled; the release Makefile target does not enable them (DEBUG=1 builds do). The XML parsed comes from the inventory server reply. Rated Medium by the advisories, lowered two levels for the limited build condition and trusted source.",
+      "impact": "A hostile server reply could stop a debug build of the agent.",
+      "fix": "Watch for a TinyXML2 release newer than 10.0.0 and update; do not ship DEBUG=1 builds.",
+      "compliance": [],
+      "status": "Open",
+      "owner": null,
+      "firstSeen": {
+        "run": "R1",
+        "commit": "7672de1",
+        "date": "2026-11-29"
+      },
+      "lastSeen": {
+        "run": "R1",
+        "commit": "7672de1"
+      },
+      "rootCause": null,
+      "fixNote": null,
+      "fixCommit": null,
+      "verification": null,
+      "secret": null,
+      "falsePositive": null,
+      "acceptedRisk": null,
+      "ticket": null
+    },
+    {
+      "id": "SEC-016",
+      "title": "Request URI from web clients is written to the log without sanitising control characters",
+      "severity": "Info",
+      "confidence": "Confirmed",
+      "owasp": "A09:2025",
+      "cwe": "CWE-117",
+      "llm": null,
+      "locations": [
+        {
+          "file": "WebServer.cpp",
+          "line": 173,
+          "symbol": "WebServer::RootHandler",
+          "fingerprint": "491f5b69f4b20187",
+          "fpInput": "CWE-117|WebServer.cpp|WebServer::RootHandler|Logger::LogFormat(LOG_DEBUG, \"RootHandler called with: %s\", requestInfo->local_uri);",
+          "resolved": false
+        }
+      ],
+      "sources": [
+        "ai-review"
+      ],
+      "evidence": "At debug level the attacker-controlled local_uri goes to syslog with a constant format string (no format-string bug). Control characters or very long URIs could clutter or forge log lines. Output is cut at 1024 bytes.",
+      "impact": "Log forging at debug level only.",
+      "fix": "Escape or drop non-printable characters before logging client-supplied data.",
+      "compliance": [],
+      "status": "Open",
+      "owner": null,
+      "firstSeen": {
+        "run": "R1",
+        "commit": "7672de1",
+        "date": "2026-11-29"
+      },
+      "lastSeen": {
+        "run": "R1",
+        "commit": "7672de1"
+      },
+      "rootCause": null,
+      "fixNote": null,
+      "fixCommit": null,
+      "verification": null,
+      "secret": null,
+      "falsePositive": null,
+      "acceptedRisk": null,
+      "ticket": null
+    }
+  ],
+  "triageDismissals": []
+}
