@@ -41,7 +41,7 @@ CXXFLAGS ?= $(OPTFLAGS)
 WARNINGS := -Wall
 PROJECT_WARNINGS := $(WARNINGS) -Wextra -Wno-unused-parameter
 
-override CPPFLAGS += -I. -Ilibs -Ilibs/civetweb-1.16/include
+override CPPFLAGS += -I. -Ilibs -Ilibs/civetweb/include
 override CXXFLAGS += -std=c++11
 LDLIBS += -lz -lssl -lcrypto -ldl -lpthread
 
@@ -62,7 +62,13 @@ AGENT_SRCS := $(filter-out main.cpp,$(wildcard *.cpp)) \
 # Third party sources
 EDID_SRCS := edid-decode.c
 TINYXML2_SRCS := libs/tinyxml2/tinyxml2.cpp
-CIVETWEB_SRCS := libs/civetweb-1.16/src/civetweb.c
+# CivetWeb is a git submodule (libs/civetweb, pinned to v1.16). The local patch
+# in patches/ is applied to a copy of civetweb.c in the build directory, so the
+# submodule stays clean. Remove the patch file when upstream has the fix.
+CIVETWEB_DIR := libs/civetweb
+CIVETWEB_ORIG := $(CIVETWEB_DIR)/src/civetweb.c
+CIVETWEB_PATCH := patches/civetweb-cve-2025-55763.patch
+CIVETWEB_SRCS := $(BUILDDIR)/gen/civetweb.c
 
 ifeq ($(WEBSERVER),0)
 AGENT_SRCS := $(filter-out WebServer.cpp,$(AGENT_SRCS))
@@ -70,7 +76,7 @@ CIVETWEB_SRCS :=
 override CPPFLAGS += -DNO_WEBSERVER
 endif
 
-CIVETWEB_FLAGS := -Ilibs/civetweb-1.16/src \
+CIVETWEB_FLAGS := -I$(CIVETWEB_DIR)/src \
 	-DUSE_SSL \
 	-DOPENSSL_API_3_0 \
 	-DNO_CGI \
@@ -133,6 +139,24 @@ $(AGENT_OBJS) $(MAIN_OBJ) $(TEST_OBJS): EXTRA_FLAGS := $(PROJECT_WARNINGS)
 $(call obj,$(EDID_SRCS)): EXTRA_FLAGS := $(WARNINGS)
 $(call obj,$(TINYXML2_SRCS)): EXTRA_FLAGS := $(WARNINGS) $(TINYXML2_FLAGS)
 $(call obj,$(CIVETWEB_SRCS)): EXTRA_FLAGS := $(WARNINGS) $(CIVETWEB_FLAGS)
+
+# Prepare the CivetWeb source: patched copy if the patch file exists
+$(CIVETWEB_ORIG):
+	@echo "CivetWeb sources not found: run 'git submodule update --init'" >&2
+	@false
+
+ifneq ($(CIVETWEB_SRCS),)
+ifneq ($(wildcard $(CIVETWEB_PATCH)),)
+$(CIVETWEB_SRCS): $(CIVETWEB_ORIG) $(CIVETWEB_PATCH)
+	@mkdir -p $(@D)
+	@echo "  PATCH   $(CIVETWEB_ORIG)"
+	$(Q)patch -s -f -o $@ $(CIVETWEB_ORIG) $(CIVETWEB_PATCH) || { rm -f $@; exit 1; }
+else
+$(CIVETWEB_SRCS): $(CIVETWEB_ORIG)
+	@mkdir -p $(@D)
+	$(Q)cp $< $@
+endif
+endif
 
 # -MMD -MP generate the header dependencies (.d files) while compiling
 $(BUILDDIR)/%.o: %.cpp

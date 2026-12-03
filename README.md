@@ -43,7 +43,8 @@ Ensure the following components are installed:
 * zlib
 * make
 
-The project includes ![TinyXML2](https://github.com/leethomason/tinyxml2) and ![CivetWeb](https://github.com/civetweb/civetweb) as an embedded dependency.
+The project includes ![TinyXML2](https://github.com/leethomason/tinyxml2) and ![CivetWeb](https://github.com/civetweb/civetweb) as embedded dependencies. TinyXML2 is copied into `libs/`; CivetWeb is a git submodule, so clone with `git clone --recursive`
+(or run `git submodule update --init` in an existing clone). A local patch in `patches/` is applied automatically during the build.
 
 ### Build
 
