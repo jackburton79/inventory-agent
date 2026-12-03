@@ -7,6 +7,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
     - uses: actions/checkout@v7
+      with:
+        submodules: true
     - name: make all
       run: make -j$(nproc) all
     - name: make check
@@ -17,6 +19,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
     - uses: actions/checkout@v7
+      with:
+        submodules: true
     - name: make all
       run: make -j$(nproc) all WEBSERVER=0
     - name: make check
@@ -34,6 +38,8 @@ jobs:
       UBSAN_OPTIONS: halt_on_error=1:print_stacktrace=1
     steps:
     - uses: actions/checkout@v7
+      with:
+        submodules: true
     - name: make all
       run: >
         make -j$(nproc) all
