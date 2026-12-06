@@ -139,14 +139,14 @@ Last run R2 (quick) · commit 5537949 · 2026-11-29 · Gate: **FAILED** (three o
 - **How to fix:** Pin actions to full commit SHAs (Dependabot can keep them current) and add `permissions: contents: read` to ccpp.yml.
 - **Owner:** unassigned · **Ticket:** none · **First seen:** R1
 
-### SEC-015 · Low · Vendored TinyXML2 10.0.0 has two reachable-assertion issues (CVE-2024-50614, CVE-2024-50615)
+### SEC-015 · Low · TinyXML2 has one known unfixed reachable-assertion issue (CVE-2024-50614); CVE-2024-50615 is fixed in the pinned 11.0.0
 
 - **Where:** libs/tinyxml2 (tinyxml2)
 - **Category:** A03:2025 · CWE-617 · Confidence: Confirmed
 - **Found by:** AI review and public advisories
-- **What's wrong:** libs/tinyxml2/tinyxml2.h defines version 10.0.0, which is affected through 10.0.0 with no upstream fix at the time of the audit. The crash is an assertion in XMLUtil::GetCharacterRef, which runs only in builds with TINYXML2_DEBUG assertions enabled; the release Makefile target does not enable them (DEBUG=1 builds do). The XML parsed comes from the inventory server reply. Rated Medium by the advisories, lowered two levels for the limited build condition and trusted source.
+- **What's wrong:** libs/tinyxml2 is a git submodule pinned to 11.0.0 (updated from 10.0.0 on 2026-12-06). Upstream release notes and distribution trackers say 11.0.0 fixes CVE-2024-50615. CVE-2024-50614 (reachable assertion in XMLUtil::GetCharacterRef) is still listed as unfixed by the Debian security tracker for 11.0.0; the Fedora advisory only hopes that 11.0.0 fixes it. Both issues are assertions that run only in builds with TINYXML2_DEBUG assertions enabled, which the release Makefile target does not enable (DEBUG=1 builds do). The XML parsed comes from the inventory server reply. Rated Medium by the advisories, lowered for the limited build condition and the trusted source.
 - **Impact:** A hostile server reply could stop a debug build of the agent.
-- **How to fix:** Watch for a TinyXML2 release newer than 10.0.0 and update; do not ship DEBUG=1 builds.
+- **How to fix:** Do not ship DEBUG=1 builds. Watch for an upstream fix of CVE-2024-50614 and move the submodule to the release that contains it. Close this finding when upstream confirms the fix, or accept the risk with an expiry date.
 - **Owner:** unassigned · **Ticket:** none · **First seen:** R1
 
 ### SEC-016 · Info · Request URI from web clients is written to the log without sanitising control characters
