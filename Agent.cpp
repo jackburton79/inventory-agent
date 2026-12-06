@@ -26,7 +26,7 @@
 #include <unistd.h>
 
 
-const char* kVersion = "3.3.0";
+const char* kVersion = "3.4.0";
 
 Agent::Agent()
 	:
