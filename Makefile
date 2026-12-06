@@ -61,6 +61,7 @@ AGENT_SRCS := $(filter-out main.cpp,$(wildcard *.cpp)) \
 
 # Third party sources
 EDID_SRCS := edid-decode.c
+# TinyXML2 is a git submodule (libs/tinyxml2, pinned to 10.0.0)
 TINYXML2_SRCS := libs/tinyxml2/tinyxml2.cpp
 # CivetWeb is a git submodule (libs/civetweb, pinned to v1.16). The local patch
 # in patches/ is applied to a copy of civetweb.c in the build directory, so the
@@ -139,6 +140,11 @@ $(AGENT_OBJS) $(MAIN_OBJ) $(TEST_OBJS): EXTRA_FLAGS := $(PROJECT_WARNINGS)
 $(call obj,$(EDID_SRCS)): EXTRA_FLAGS := $(WARNINGS)
 $(call obj,$(TINYXML2_SRCS)): EXTRA_FLAGS := $(WARNINGS) $(TINYXML2_FLAGS)
 $(call obj,$(CIVETWEB_SRCS)): EXTRA_FLAGS := $(WARNINGS) $(CIVETWEB_FLAGS)
+
+# Clear error if the submodules have not been checked out
+$(TINYXML2_SRCS):
+	@echo "TinyXML2 sources not found: run 'git submodule update --init'" >&2
+	@false
 
 # Prepare the CivetWeb source: patched copy if the patch file exists
 $(CIVETWEB_ORIG):
